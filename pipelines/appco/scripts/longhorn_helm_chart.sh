@@ -8,6 +8,7 @@ source pipelines/appco/scripts/fetch-revision-tag.sh
 TAG_ARGS=()
 SECRET_ARGS=()
 LONGHORN_NAMESPACE="longhorn-system"
+DP_IMAGE_PATH="dp.apps.rancher.io/containers"
 
 set_secret_args() {
   local chart_uri="$1"
@@ -62,43 +63,58 @@ prepare_chart_source() {
 }
 
 set_longhorn_registry_args() {
+  # Charts >= 1.12 fall back to docker.io when the registry is empty, so use the registry host of the image path.
+  # In air-gap, privateRegistry.registryUrl takes precedence over image.*.registry,
+  # so the registry stays empty and the full path stays in the repository.
+  local longhorn_registry=""
+  local csi_registry=""
+  if [[ "${AIR_GAP_INSTALLATION}" != true ]]; then
+    longhorn_registry="${APPCO_LONGHORN_COMPONENT_IMAGE_PATH%%/*}"
+    csi_registry="${DP_IMAGE_PATH%%/*}"
+  fi
+
   REGISTRY_ARGS=(
       --set global.imageRegistry=""
-      --set image.longhorn.engine.registry=""
-      --set image.longhorn.manager.registry=""
-      --set image.longhorn.ui.registry=""
-      --set image.longhorn.instanceManager.registry=""
-      --set image.longhorn.shareManager.registry=""
-      --set image.longhorn.backingImageManager.registry=""
-      --set image.longhorn.supportBundleKit.registry=""
-      --set image.csi.attacher.registry=""
-      --set image.csi.provisioner.registry=""
-      --set image.csi.nodeDriverRegistrar.registry=""
-      --set image.csi.resizer.registry=""
-      --set image.csi.snapshotter.registry=""
-      --set image.csi.livenessProbe.registry=""
+      --set image.longhorn.engine.registry="${longhorn_registry}"
+      --set image.longhorn.manager.registry="${longhorn_registry}"
+      --set image.longhorn.ui.registry="${longhorn_registry}"
+      --set image.longhorn.instanceManager.registry="${longhorn_registry}"
+      --set image.longhorn.shareManager.registry="${longhorn_registry}"
+      --set image.longhorn.backingImageManager.registry="${longhorn_registry}"
+      --set image.longhorn.supportBundleKit.registry="${csi_registry}"
+      --set image.csi.attacher.registry="${csi_registry}"
+      --set image.csi.provisioner.registry="${csi_registry}"
+      --set image.csi.nodeDriverRegistrar.registry="${csi_registry}"
+      --set image.csi.resizer.registry="${csi_registry}"
+      --set image.csi.snapshotter.registry="${csi_registry}"
+      --set image.csi.livenessProbe.registry="${csi_registry}"
     )
 }
 
 set_longhorn_repository_args() {
-  # Put the full image path into the repository field instead of splitting registry/repository.
-  # This avoids issues where global.privateRegistry.registryUrl overrides image.registry
-  # and produces incorrect image URLs, especially in air-gap environments.
-  DP_IMAGE_PATH="dp.apps.rancher.io/containers"
+  # The registry host is set separately by set_longhorn_registry_args, except in air-gap
+  # where the full path is kept in the repository.
+  local longhorn_path="${APPCO_LONGHORN_COMPONENT_IMAGE_PATH}"
+  local csi_path="${DP_IMAGE_PATH}"
+  if [[ "${AIR_GAP_INSTALLATION}" != true ]]; then
+    longhorn_path="${longhorn_path#*/}"
+    csi_path="${csi_path#*/}"
+  fi
+
   REPOSITORY_ARGS=(
-      --set image.longhorn.engine.repository="${APPCO_LONGHORN_COMPONENT_IMAGE_PATH}/longhorn-engine"
-      --set image.longhorn.manager.repository="${APPCO_LONGHORN_COMPONENT_IMAGE_PATH}/longhorn-manager"
-      --set image.longhorn.ui.repository="${APPCO_LONGHORN_COMPONENT_IMAGE_PATH}/longhorn-ui"
-      --set image.longhorn.instanceManager.repository="${APPCO_LONGHORN_COMPONENT_IMAGE_PATH}/longhorn-instance-manager"
-      --set image.longhorn.shareManager.repository="${APPCO_LONGHORN_COMPONENT_IMAGE_PATH}/longhorn-share-manager"
-      --set image.longhorn.backingImageManager.repository="${APPCO_LONGHORN_COMPONENT_IMAGE_PATH}/longhorn-backing-image-manager"
-      --set image.longhorn.supportBundleKit.repository="${DP_IMAGE_PATH}/rancher-support-bundle-kit"
-      --set image.csi.attacher.repository="${DP_IMAGE_PATH}/kubernetes-csi-external-attacher"
-      --set image.csi.provisioner.repository="${DP_IMAGE_PATH}/kubernetes-csi-external-provisioner"
-      --set image.csi.nodeDriverRegistrar.repository="${DP_IMAGE_PATH}/kubernetes-csi-node-driver-registrar"
-      --set image.csi.resizer.repository="${DP_IMAGE_PATH}/kubernetes-csi-external-resizer"
-      --set image.csi.snapshotter.repository="${DP_IMAGE_PATH}/kubernetes-csi-external-snapshotter"
-      --set image.csi.livenessProbe.repository="${DP_IMAGE_PATH}/kubernetes-csi-livenessprobe"
+      --set image.longhorn.engine.repository="${longhorn_path}/longhorn-engine"
+      --set image.longhorn.manager.repository="${longhorn_path}/longhorn-manager"
+      --set image.longhorn.ui.repository="${longhorn_path}/longhorn-ui"
+      --set image.longhorn.instanceManager.repository="${longhorn_path}/longhorn-instance-manager"
+      --set image.longhorn.shareManager.repository="${longhorn_path}/longhorn-share-manager"
+      --set image.longhorn.backingImageManager.repository="${longhorn_path}/longhorn-backing-image-manager"
+      --set image.longhorn.supportBundleKit.repository="${csi_path}/rancher-support-bundle-kit"
+      --set image.csi.attacher.repository="${csi_path}/kubernetes-csi-external-attacher"
+      --set image.csi.provisioner.repository="${csi_path}/kubernetes-csi-external-provisioner"
+      --set image.csi.nodeDriverRegistrar.repository="${csi_path}/kubernetes-csi-node-driver-registrar"
+      --set image.csi.resizer.repository="${csi_path}/kubernetes-csi-external-resizer"
+      --set image.csi.snapshotter.repository="${csi_path}/kubernetes-csi-external-snapshotter"
+      --set image.csi.livenessProbe.repository="${csi_path}/kubernetes-csi-livenessprobe"
     )
 }
 
@@ -143,7 +159,6 @@ install_longhorn_custom(){
     helm upgrade --install longhorn "${chart_uri}" \
       --namespace "${LONGHORN_NAMESPACE}" \
       --version "${LONGHORN_VERSION}" \
-      --set preUpgradeChecker.upgradeVersionCheck=false \
       --set image.longhorn.engine.tag="${LONGHORN_ENGINE_TAG}" \
       --set image.longhorn.manager.tag="${LONGHORN_MANAGER_TAG}" \
       --set image.longhorn.ui.tag="${LONGHORN_UI_TAG}" \
@@ -169,7 +184,6 @@ install_longhorn_custom(){
     helm upgrade --install longhorn "${chart_uri}" \
       --namespace "${LONGHORN_NAMESPACE}" \
       --version "${LONGHORN_VERSION}" \
-      --set preUpgradeChecker.upgradeVersionCheck=false \
       "${REGISTRY_ARGS[@]}" \
       "${REPOSITORY_ARGS[@]}" \
       "${TAG_ARGS[@]}" \
@@ -190,7 +204,6 @@ install_longhorn_version() {
   helm upgrade --install longhorn "$chart_uri" \
     --version "$version" \
     --namespace "${LONGHORN_NAMESPACE}" \
-    --set preUpgradeChecker.upgradeVersionCheck=false \
     "${SECRET_ARGS[@]}"
 
   wait_longhorn_status_running
