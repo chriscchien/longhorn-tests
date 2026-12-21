@@ -143,6 +143,7 @@ install_longhorn_custom(){
     helm upgrade --install longhorn "${chart_uri}" \
       --namespace "${LONGHORN_NAMESPACE}" \
       --version "${LONGHORN_VERSION}" \
+      --set preUpgradeChecker.upgradeVersionCheck=false \
       --set image.longhorn.engine.tag="${LONGHORN_ENGINE_TAG}" \
       --set image.longhorn.manager.tag="${LONGHORN_MANAGER_TAG}" \
       --set image.longhorn.ui.tag="${LONGHORN_UI_TAG}" \
@@ -168,6 +169,7 @@ install_longhorn_custom(){
     helm upgrade --install longhorn "${chart_uri}" \
       --namespace "${LONGHORN_NAMESPACE}" \
       --version "${LONGHORN_VERSION}" \
+      --set preUpgradeChecker.upgradeVersionCheck=false \
       "${REGISTRY_ARGS[@]}" \
       "${REPOSITORY_ARGS[@]}" \
       "${TAG_ARGS[@]}" \
@@ -188,6 +190,7 @@ install_longhorn_version() {
   helm upgrade --install longhorn "$chart_uri" \
     --version "$version" \
     --namespace "${LONGHORN_NAMESPACE}" \
+    --set preUpgradeChecker.upgradeVersionCheck=false \
     "${SECRET_ARGS[@]}"
 
   wait_longhorn_status_running
