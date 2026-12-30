@@ -184,6 +184,11 @@ select(.kind == "Pod").spec.containers[0].volumeMounts += [{
 
   yq e -i 'select(.kind == "Pod" and .metadata.name == "longhorn-test").spec.imagePullSecrets[0].name="docker-registry-secret"' "${LONGHORN_TESTS_MANIFEST_FILE_PATH}"
 
+  # in an IPv6-only cluster, use host network so the test pod can reach IPv4-only external services (e.g. github.com)
+  if [[ "${TF_VAR_network_stack}" == "ipv6" ]]; then
+    yq e -i 'select(.kind == "Pod" and .metadata.name == "longhorn-test").spec.hostNetwork=true | select(.kind == "Pod" and .metadata.name == "longhorn-test").spec.dnsPolicy="ClusterFirstWithHostNet"' "${LONGHORN_TESTS_MANIFEST_FILE_PATH}"
+  fi
+
   kubectl apply -f ${LONGHORN_TESTS_MANIFEST_FILE_PATH}
 
   kubectl wait --for=condition=Ready pod/longhorn-test --timeout=10m

@@ -379,7 +379,8 @@ def get_longhorn_base_url():
                 ips = get_mgr_ips()
                 # check if longhorn manager port is open before calling get_client
                 for ip in ips:
-                    sock = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+                    family = socket.AF_INET6 if ':' in ip else socket.AF_INET
+                    sock = socket.socket(family, socket.SOCK_STREAM)
                     # the manager on a deleted/down node is unreachable, and
                     # without a timeout connect_ex blocks for minutes
                     sock.settimeout(3)
@@ -388,7 +389,8 @@ def get_longhorn_base_url():
                     finally:
                         sock.close()
                     if mgr_port_open == 0:
-                        longhorn_client_url = f"http://{ip}:9500"
+                        host = f"[{ip}]" if family == socket.AF_INET6 else ip
+                        longhorn_client_url = f"http://{host}:9500"
                         return longhorn_client_url
             except Exception as e:
                 logging(f"Getting longhorn client base url error: {e}, retry ({i}) ...")
@@ -418,7 +420,8 @@ def get_longhorn_client():
                 ips = get_mgr_ips()
                 # check if longhorn manager port is open before calling get_client
                 for ip in ips:
-                    sock = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+                    family = socket.AF_INET6 if ':' in ip else socket.AF_INET
+                    sock = socket.socket(family, socket.SOCK_STREAM)
                     # the manager on a deleted/down node is unreachable, and
                     # without a timeout connect_ex blocks for minutes
                     sock.settimeout(3)
@@ -427,7 +430,8 @@ def get_longhorn_client():
                     finally:
                         sock.close()
                     if mgr_port_open == 0:
-                        longhorn_client = from_env(url=f"http://{ip}:9500/v1/schemas")
+                        host = f"[{ip}]" if family == socket.AF_INET6 else ip
+                        longhorn_client = from_env(url=f"http://{host}:9500/v1/schemas")
                         return longhorn_client
             except Exception as e:
                 logging(f"Getting longhorn client error: {e}, retry ({i}) ...")
